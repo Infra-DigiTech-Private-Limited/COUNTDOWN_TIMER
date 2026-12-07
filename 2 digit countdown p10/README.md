@@ -9,8 +9,11 @@ A 2-digit countdown timer (00–99) shown on a single P10 LED panel (32 × 16). 
 | [P10 uno pgm](P10%20uno%20pgm/) | UNO + P10 sketch with a fixed 3-second alarm at 00 | `COUNTDOWN_ESP_2DIGIT` |
 | [COUNTDOWN_ESP_2DIGIT](COUNTDOWN_ESP_2DIGIT/) | ESP8266 web controller (Wi-Fi `TIMER01`): set, start, hold, reset | `P10 uno pgm` |
 | [coundown buzzer](coundown%20buzzer/) | UNO + ESP8266 pair where the buzzer time (0–60 s) is set from the web page (Wi-Fi `DTTIMER`) | — (both sketches inside) |
+| [schematic](schematic/) · [circuit](circuit/) | Circuit diagrams for both pairs (KiCad style + bold colour) | — |
 
 Use **either** the `P10 uno pgm` + `COUNTDOWN_ESP_2DIGIT` pair **or** the `coundown buzzer` pair.
+
+**Circuit:** KiCad-style schematic in [schematic](schematic/), bold colour diagram and connection table in [circuit](circuit/).
 
 ## How it works
 
