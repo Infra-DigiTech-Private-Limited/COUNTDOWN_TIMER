@@ -248,22 +248,22 @@ res_h(790, RY, "R25", "1kΩ")
 wire((830, RY), (878, RY))
 dot(852, RY)
 wire((852, RY), (852, RY + 12))
-res_v(852, RY + 12, "R26", "10kΩ", length=28)
+res_v(852, RY + 12, "R26", "4.7kΩ", length=28)
 wire((852, RY + 40), (852, RY + 48)); gnd(852, RY + 48)
 b, c, e = bjt(900, RY, "Q8", "BC547")
 gnd(e[0], e[1])
-# relay coil (vertical) between +12V (top) and collector (bottom)
+# relay coil (vertical) between +5V (top) and collector (bottom)
 CX = c[0]                      # 908
 CT, CB = 800, 842
 wire(c, (CX, CB))
 dot(CX, CB)
-vcc(CX, CT - 10, "+12 V")
+vcc(CX, CT - 10, "+5 V")
 wire((CX, CT - 10), (CX, CT))
 dot(CX, CT)
 a(f'<rect x="{CX-9}" y="{CT+6}" width="18" height="30" fill="#fff" stroke="{BODY}" stroke-width="1.6"/>')
 wire((CX - 9, CT + 33), (CX + 9, CT + 9), w=1.3)
 wire((CX, CT), (CX, CT + 6)); wire((CX, CT + 36), (CX, CB))
-# flyback diode D1 (cathode to +12V)
+# flyback diode D1 (cathode to +5V)
 DXp = CX - 45
 wire((CX, CT), (DXp, CT), (DXp, CT + 10))
 wire((DXp, CB), (CX, CB))
@@ -276,7 +276,7 @@ t(DXp - 12, CT + 34, "1N4007", 9, "end")
 # contacts
 SWX = 1010
 wire((CX + 9, CT + 21), (SWX - 4, CT + 21), w=1.2, dash="4 3")
-vcc(SWX, CT - 10, "+12 V")
+vcc(SWX, CT - 10, "+5 V")
 wire((SWX, CT - 10), (SWX, CT + 8))
 a(f'<circle cx="{SWX}" cy="{CT+8}" r="2.4" fill="#fff" stroke="{LINE}" stroke-width="1.3"/>')
 wire((SWX, CT + 8), (SWX + 10, CT + 34), w=1.8)
@@ -284,24 +284,24 @@ a(f'<circle cx="{SWX}" cy="{CT+38}" r="2.4" fill="{LINE}"/>')
 t(SWX - 8, CT + 12, "COM", 8, "end", c="#333")
 t(SWX - 8, CT + 42, "NO", 8, "end", c="#333")
 wire((SWX, CT + 38), (SWX, CT + 62), (1060, CT + 62), (1060, CT - 8), (1080, CT - 8), (1080, CT + 2))
-t((CX + SWX) / 2 + 15, CB + 85, "RL1 12 V relay", 10.5, "middle", "bold", font=SERIF)
+t((CX + SWX) / 2 + 15, CB + 85, "RL1 5 V relay", 10.5, "middle", "bold", font=SERIF)
 # buzzer
 a(f'<rect x="{1065}" y="{CT+2}" width="30" height="36" rx="2" fill="#fff" stroke="{BODY}" stroke-width="1.8"/>')
 t(1080, CT + 14, "+", 11, "middle", "bold")
 t(1080, CT + 31, "BZ", 9, "middle")
 wire((1080, CT + 38), (1080, CT + 48)); gnd(1080, CT + 48)
 t(1102, CT + 12, "BZ1", 11, weight="bold", font=SERIF)
-t(1102, CT + 24, "12 V buzzer", 9)
+t(1102, CT + 24, "5 V buzzer", 9)
 
 # ---------------- notes ----------------
 wire((33, 1003), (1267, 1003), w=0.8, c="#bbb")
 left = ["All GND symbols are one common ground (12 V supply, 5 V supply, Blue Pill).",
         "+3.3 V = Blue Pill 3V3 pin (segment pull-ups and DS3231 only).",
-        "+12 V net: 12 V supply → ULN2803 COM (pin 10), BC557 emitters, relay coil, relay COM.",
+        "+12 V net: 12 V supply → ULN2803 COM (pin 10), BC557 emitters (display only).",
         "Segments: pin → 4.7 kΩ pull-up to 3.3 V → 10 kΩ → BC547 base; collector → 1 kΩ → segment.",
         "Digits: pin → ULN2803 → 4.7 kΩ → BC557 base; emitter +12 V, collector → digit anode."]
-right = ["Relay: PB5 → 1 kΩ → BC547 (Q8) base, 10 kΩ pull-down; collector → relay coil.",
-         "D1 1N4007 across the coil (cathode to +12 V). Relay NO contact switches the buzzer.",
+right = ["Relay: PB5 → 1 kΩ → BC547 (Q8) base, 4.7 kΩ pull-down; collector → 5 V relay coil.",
+         "+5 V net: relay coil, relay COM, D1 cathode. NO contact switches the 5 V buzzer.",
          "DP segment not used: PB0 not connected. ULN2803 IN4 / OUT4 left unused.",
          "Pin HIGH = segment on, pin HIGH = digit on, PB5 HIGH = buzzer on.",
          "Buttons need no resistors (internal pull-ups). PA15 / PB3 / PB4 freed by disabling JTAG."]
