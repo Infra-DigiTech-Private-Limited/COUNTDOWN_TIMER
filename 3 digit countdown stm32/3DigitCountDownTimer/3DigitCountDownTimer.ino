@@ -10,6 +10,9 @@
 //    RESET = PB10  (see below)
 //    START = PB11  start / hold / start
 //  Buzzer  = PB5   (HIGH = ON)
+//  RUN LED = PB7   (HIGH = ON) blinks once every 1 sec (0.5 s ON, 0.5 s OFF)
+//            while counting down, OFF when ready / paused / setting / 000.
+//            Connect: PB7 -> 330 ohm -> LED + , LED - -> GND
 //  DP (decimal point segment) = PB0  -> RUNNING indicator
 //    Wire PB0 (through a resistor, same as the other segments) to the
 //    DP segment pin of the display. Only the DP of the UNITS digit lights.
@@ -24,21 +27,25 @@
 //   1. Power on: 000.  Press SET -> 000 blinks 3 times, then steady.
 //      (this is ALARM mode: the display shows the alarm minute)
 //   2. INC/DEC to the alarm minute (leading zeros are hidden).
-//   3. SHORT press SET  -> goes to DURATION mode (2 blinks).
+//   3. SHORT press SET  -> goes to DURATION mode (2 blinks). 
 //      The display now shows the buzzer duration in MINUTES.
 //      INC/DEC change the duration (hold = faster).
 //   4. SHORT press SET again -> alarm + duration saved (1 beep + 1 blink)
 //      and it comes back to ALARM mode. Repeat steps 2-4 for more points.
 //   5. In ALARM mode, INC/DEC to the total time, then HOLD SET 3 sec
 //                       = save countdown value (1 blink, no beep).
-//   6. START = count down 1 per minute. When the remaining time reaches
-//      a saved alarm point, the buzzer sounds for the duration set for
-//      that point (the countdown keeps running).
-//      START again = hold, START again = continue.
+//   6. Press START once = countdown starts: the display blinks for about
+//      2 sec (4 blinks) and the dot (DP) blinks once every 2 sec while
+//      counting down. When the remaining time reaches a saved alarm point,
+//      the buzzer sounds for the duration set for that point (the countdown
+//      keeps running).
+//      START again = hold (1 blink), START again = continue (2 sec blink).
 //   7. SET at any time = stop, show 000, blink 3 times, set again.
 //   At 000 the countdown stops, the display blinks 000 and the buzzer
-//   gives ONE beep (FINISH_BEEP_MS, 1 second). If an alarm buzzer was
-//   still sounding at that moment, it is switched off first.
+//   turns ON and STAYS ON until RESET is pressed (or SET). After RESET
+//   the display keeps showing blinking 000; press RESET again to go back
+//   to the saved countdown value. If an alarm buzzer was still sounding
+//   at that moment, it is replaced by this one.
 //
 //  RESET BUTTON (2 jobs)
 //   - While the buzzer is sounding : RESET only STOPS the buzzer.
@@ -99,6 +106,7 @@
 #define BTN_RESET PB10
 #define BTN_START PB11
 #define BUZZER    PB5
+#define RUN_LED   PB7   // running LED: blinks once every 1 sec until 000
 
 // ---------------- POLARITY (working values) ----------------
 #define SEG_ACTIVE_LOW    0   // 0 = pin HIGH lights the segment
@@ -124,10 +132,12 @@ const unsigned long DEBOUNCE_MS     = 30;
 const unsigned long REPEAT_DELAY    = 500;
 const unsigned long REPEAT_RATE     = 150;
 const unsigned long CONFIRM_BEEP_MS = 300;   // beep when a point is saved
-const unsigned long FINISH_BEEP_MS  = 1000;  // one beep when the countdown reaches 000
+const int           START_BLINKS    = 4;     // display blinks 4 times (about 2 sec) when the countdown starts
 const unsigned long MINUTE_MS       = 60000UL;
 const unsigned long RUN_DOT_PERIOD_MS = 2000; // running dot: one blink every 2 sec
 const unsigned long RUN_DOT_ON_MS     = 1000; // how long the dot is ON in each period
+const unsigned long RUN_LED_PERIOD_MS = 1000; // PB7 LED: one blink every 1 sec
+const unsigned long RUN_LED_ON_MS     = 500;  // how long the PB7 LED is ON in each period
 
 // ---------------- BRIGHTNESS ----------------
 // 1 = dimmest ... 10 = full brightness. Change this number and upload.
@@ -197,6 +207,7 @@ unsigned long runDotStart = 0;
 unsigned long beepUntil = 0;
 bool beeping = false;               // timed beep (confirm beep)
 bool alarmSounding = false;         // alarm buzzer ON (duration or RESET ends it)
+bool finishBuzz = false;            // buzzer at 000: stays ON until RESET / SET
 unsigned long alarmUntil = 0;
 
 // ---------------- BUTTON HANDLING ----------------
@@ -259,8 +270,17 @@ void startAlarm(int durMin) {
   digitalWrite(BUZZER, HIGH);
 }
 
+// buzzer at 000: ON until RESET (or SET) is pressed, no time limit
+void startFinishBuzzer() {
+  alarmSounding = true;
+  finishBuzz = true;
+  beeping = false;
+  digitalWrite(BUZZER, HIGH);
+}
+
 void stopAlarm() {
   alarmSounding = false;
+  finishBuzz = false;
   beeping = false;
   digitalWrite(BUZZER, LOW);
 }
@@ -271,7 +291,7 @@ void updateBuzzer() {
     beeping = false;
     if (!alarmSounding) digitalWrite(BUZZER, LOW);   // never cut an active alarm
   }
-  if (alarmSounding && (long)(now - alarmUntil) >= 0) {
+  if (alarmSounding && !finishBuzz && (long)(now - alarmUntil) >= 0) {
     stopAlarm();                       // duration finished
   }
 }
@@ -335,6 +355,11 @@ void updateRunDot() {
     runDotOn = ((now - runDotStart) % RUN_DOT_PERIOD_MS) < RUN_DOT_ON_MS;
   else
     runDotOn = false;
+
+  // PB7 LED: blinks once every 1 sec while counting, OFF otherwise (and at 000)
+  bool ledOn = (state == ST_RUNNING) &&
+               (((now - runDotStart) % RUN_LED_PERIOD_MS) < RUN_LED_ON_MS);
+  digitalWrite(RUN_LED, ledOn ? HIGH : LOW);
 }
 
 void setSegments(int num) {
@@ -728,7 +753,7 @@ void restoreFromRtc() {
     finishLast = millis();
     logRemaining();
     runSave(false);
-    startBeep(FINISH_BEEP_MS);           // one beep: countdown finished
+    startFinishBuzzer();                 // countdown finished: buzzer ON until RESET
   } else {
     uint32_t S = secs - el;              // seconds still left
     remaining  = (int)((S + 59) / 60);
@@ -860,27 +885,24 @@ void handleButtons() {
     }
   }
 
-  // ---- START / HOLD ----
+  // ---- START (press once = start, again = hold, again = continue) ----
   if (ev[B_START]) {
-    if (state != ST_SETTING) startBlink(1);   // 1 blink = button pressed
-    if (state == ST_READY || state == ST_PAUSED) {
-      if (remaining > 0) {
-        state = ST_RUNNING;
-        lastMs = now;
-      }
+    if ((state == ST_READY || state == ST_PAUSED) && remaining > 0) {
+      state = ST_RUNNING;              // countdown starts / continues
+      lastMs = now;
+      startBlink(START_BLINKS);        // display blinks for about 2 sec
+      runSave(true);                   // RTC: remember start time
     }
     else if (state == ST_RUNNING) {
       state = ST_PAUSED;               // hold
+      startBlink(1);                   // 1 blink = paused
+      runSave(false);                  // RTC: not running
     }
-
-    // RTC: remember the new state + time
-    if (state == ST_RUNNING)      runSave(true);
-    else if (state == ST_PAUSED)  runSave(false);
   }
 
   // ---- RESET ----
   if (ev[B_RESET]) {
-    if (alarmSounding) {
+    if (alarmSounding || beeping) {
       stopAlarm();                     // buzzer sounding: only silence it,
                                        // countdown keeps running
     } else {
@@ -909,7 +931,7 @@ void updateCountdown() {
       finishLast = now;
       runSave(false);                  // RTC: finished, not running
       stopAlarm();                     // any alarm still sounding goes off
-      startBeep(FINISH_BEEP_MS);       // ONE beep at 000
+      startFinishBuzzer();             // buzzer ON until RESET
     }
     else {
       for (int i = 0; i < alarmCount; i++) {
@@ -959,6 +981,9 @@ void setup() {
 
   pinMode(BUZZER, OUTPUT);
   digitalWrite(BUZZER, LOW);
+
+  pinMode(RUN_LED, OUTPUT);
+  digitalWrite(RUN_LED, LOW);
 
   rtcInit();                           // start I2C + check the RTC
 
